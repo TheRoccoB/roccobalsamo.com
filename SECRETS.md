@@ -11,6 +11,6 @@ Save a token (in your own terminal, after copying it in the browser): `bin/1pt <
 
 | Item | Service | Scope | Expiry | Reference |
 |---|---|---|---|---|
-| `cloudflare-token` | Cloudflare account-owned API token | roccobalsamo.com zone (Zone Read, DNS Edit) + Account Cloudflare Pages Edit | set at creation | `op://roccobalsamo/cloudflare-token/credential` |
+| `cloudflare-token` | Cloudflare account-owned API token | roccobalsamo.com zone (Zone Read, DNS Edit) + account Pages Edit. Cloudflare name: roccobalsamo-deploy | 2027-11-30 | `op://roccobalsamo/cloudflare-token/credential` |
 
 Wrappers that use them: `bin/cf`, `deploy.sh`. Changes made through the wrappers are logged to `logs/changes.log` (gitignored).

@@ -14,3 +14,10 @@ DNS is on Cloudflare, so the zone must keep these records or forwarding breaks:
 - `MX @ fwd1.porkbun.com` (priority 1)
 - `MX @ fwd2.porkbun.com` (priority 1)
 - `TXT @ "v=spf1 include:_spf.porkbun.com ~all"`
+
+## Hosting setup (done once, 2026-11-30)
+
+- Pages project `roccobalsamo` was created with `wrangler pages project create roccobalsamo --production-branch main --force`.
+  Wrangler 4.169+ otherwise hands Pages commands to Workers. Once the project exists, `deploy.sh` doesn't need `--force`.
+- Custom domains `roccobalsamo.com` and `www` were attached with `bin/cf domain-add`. Their DNS is proxied CNAMEs to
+  `roccobalsamo.pages.dev`, created with `bin/cf dns-cname`.
