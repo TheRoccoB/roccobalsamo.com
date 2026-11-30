@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Cloudflare API wrapper for roccobalsamo.com. Token comes from 1Password via bin/op-env.
+#   bin/cf verify                      check the token
+#   bin/cf zone                        show the roccobalsamo.com zone (id, status, nameservers)
+#   bin/cf zone-add                    add roccobalsamo.com to the account
+#   bin/cf dns                         list DNS records
+#   bin/cf dns-cname <name> <target>   add a proxied CNAME (name "@" for the apex)
+#   bin/cf domain-add <hostname>       attach a custom domain to the Pages project
+#   bin/cf domains                     list the Pages project's custom domains
+# Every change is appended to logs/changes.log.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DOMAIN=roccobalsamo.com
+PROJECT=roccobalsamo
+API=https://api.cloudflare.com/client/v4
+
+if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+  [ -z "${_OP_ENV_LOADED:-}" ] || { echo "cf: cloudflare-token not in the roccobalsamo vault (see SECRETS.md)" >&2; exit 1; }
+  _OP_ENV_LOADED=1 exec bin/op-env "$0" "$@"
+fi
+
+# The token goes in a header read from stdin (curl -H @-), never in argv.
+call() {
+  local method=$1 path=$2 body=${3:-}
+  printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" |
+    curl -sS -X "$method" -H @- -H 'Content-Type: application/json' ${body:+--data "$body"} "$API$path"
+}
+ok() { jq -e '.success' >/dev/null <<<"$1" || { jq -c '.errors' <<<"$1" >&2; exit 1; }; }
+log() { mkdir -p logs; echo "$(date -Is) cf $*" >> logs/changes.log; }
+zone_id() { call GET "/zones?name=$DOMAIN&account.id=$CLOUDFLARE_ACCOUNT_ID" | jq -r '.result[0].id // empty'; }
+
+case ${1:-} in
+  verify) r=$(call GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify"); ok "$r"; jq -r '.result.status' <<<"$r" ;;
+  zone) r=$(call GET "/zones?name=$DOMAIN&account.id=$CLOUDFLARE_ACCOUNT_ID"); ok "$r"
+        jq -r '.result[] | "\(.id) \(.status)\nnameservers: \(.name_servers | join(" "))"' <<<"$r" ;;
+  zone-add)
+    r=$(call POST /zones "$(jq -n --arg n "$DOMAIN" --arg a "$CLOUDFLARE_ACCOUNT_ID" '{name: $n, account: {id: $a}, type: "full"}')"); ok "$r"
+    jq -r '.result | "\(.id) \(.status)\nnameservers: \(.name_servers | join(" "))"' <<<"$r"
+    log "zone-add $DOMAIN" ;;
+  dns) z=$(zone_id); r=$(call GET "/zones/$z/dns_records?per_page=100"); ok "$r"
+       jq -r '.result[] | [.id, .type, .name, .content, (.proxied|tostring)] | @tsv' <<<"$r" | column -t -s $'\t' ;;
+  dns-cname)
+    [ $# -eq 3 ] || { echo "usage: dns-cname <name> <target>" >&2; exit 2; }
+    z=$(zone_id); r=$(call POST "/zones/$z/dns_records" "$(jq -n --arg n "$2" --arg c "$3" '{type: "CNAME", name: $n, content: $c, proxied: true, ttl: 1}')"); ok "$r"
+    jq -r '.result | "\(.type) \(.name) -> \(.content)"' <<<"$r"
+    log "dns-cname $2 $3" ;;
+  domain-add)
+    [ $# -eq 2 ] || { echo "usage: domain-add <hostname>" >&2; exit 2; }
+    r=$(call POST "/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT/domains" "$(jq -n --arg n "$2" '{name: $n}')"); ok "$r"
+    jq -r '.result | "\(.name) \(.status)"' <<<"$r"
+    log "domain-add $2" ;;
+  domains) r=$(call GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT/domains"); ok "$r"
+           jq -r '.result[] | "\(.name) \(.status) \(.verification_data.status // "")"' <<<"$r" ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

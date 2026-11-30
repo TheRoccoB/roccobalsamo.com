@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Runs a command with the secrets from .env.tpl injected as env vars (never written to disk).
+#   bin/op-env <command> [args...]
+# Only the variables whose op:// items exist are resolved; missing items are skipped.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+token_file="$HOME/.config/roccobalsamo/op-token"
+[ -r "$token_file" ] || { echo "op-env: missing $token_file (see SECRETS.md)" >&2; exit 1; }
+export OP_SERVICE_ACCOUNT_TOKEN=$(<"$token_file")
+
+tpl=$(mktemp); trap 'rm -f "$tpl"' EXIT
+while IFS= read -r line; do
+  if [[ $line =~ ^([A-Z_]+)=(op://[^[:space:]]+)$ ]]; then
+    var=${BASH_REMATCH[1]}; ref=${BASH_REMATCH[2]}
+    item=${ref#op://roccobalsamo/}; field=${item#*/}; item=${item%%/*}
+    # Resolve the title to the live item's ID: after `1pt -f`, an archived item with the
+    # same title still exists, and op run resolving by title sometimes picks it.
+    id=$(op item get --cache=false "$item" --vault roccobalsamo --format json 2>/dev/null | jq -r .id) || continue
+    echo "$var=op://roccobalsamo/$id/$field"
+  elif [[ $line =~ ^[A-Z_]+=.+$ ]]; then
+    echo "$line"
+  fi
+done < .env.tpl > "$tpl"
+
+exec op run --cache=false --env-file="$tpl" -- "$@"

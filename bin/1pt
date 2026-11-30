@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# 1pt: save an agent API token into the 1Password vault roccobalsamo.
+#
+#   1pt <name>            token from the clipboard (copy it in the browser first)
+#   1pt <name> -          token from a hidden prompt (paste, then Enter)
+#   1pt -f <name> [-]     replace an existing item of that name
+#   1pt ls                list the items in the vault
+#   1pt rm <name>         archive an item (restorable from 1Password's Archive)
+#
+# Run it in your own terminal, not through an agent. The token never goes in argv,
+# shell history or a file: it is piped as a JSON template into `op item create -`.
+# The clipboard is cleared afterwards. Writes go through the 1Password desktop app
+# (the roccobalsamo-agents service account is read-only), so expect an unlock prompt.
+# Agents then read it as op://roccobalsamo/<name>/credential.
+set -euo pipefail
+
+VAULT=roccobalsamo
+die() { echo "1pt: $*" >&2; exit 1; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+# The desktop app, never the agents' read-only service account.
+unset OP_SERVICE_ACCOUNT_TOKEN
+
+check_name() { [[ $1 =~ ^[a-z0-9][a-z0-9._-]{1,62}$ ]] || die "name must be lowercase letters, digits, . _ - (got '$1')"; }
+exists() { op item get "$1" --vault "$VAULT" --format json >/dev/null 2>&1; }
+
+case ${1:-} in
+  ""|-h|--help) usage ;;
+  ls)
+    op item list --vault "$VAULT" --format json | jq -r '.[] | [.title, .updated_at[:10]] | @tsv' | sort | column -t
+    exit ;;
+  rm)
+    [ $# -eq 2 ] || usage
+    check_name "$2"
+    exists "$2" || die "no item '$2' in $VAULT"
+    read -r -p "Archive '$2' in $VAULT? [y/N] " ok
+    [[ $ok == [yY] ]] || die "not archived"
+    op item delete "$2" --vault "$VAULT" --archive
+    echo "archived $2 (restore it from Archive in 1Password if needed)"
+    exit ;;
+esac
+
+force=0
+if [ "$1" = -f ]; then force=1; shift; fi
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
+name=$1; src=${2:-clipboard}
+check_name "$name"
+[ "$src" = clipboard ] || [ "$src" = - ] || usage
+
+if exists "$name" && [ $force -eq 0 ]; then
+  die "'$name' already exists in $VAULT. Use: 1pt -f $name   to replace it"
+fi
+
+if [ "$src" = clipboard ]; then
+  command -v wl-paste >/dev/null || die "wl-paste not found; use: 1pt $name -"
+  token=$(wl-paste --no-newline 2>/dev/null || true)
+else
+  read -r -s -p "Paste the token for $name, then Enter: " token; echo
+fi
+token=${token//[$'\r\n\t ']/}
+[ -n "$token" ] || die "no token (clipboard empty?)"
+[ ${#token} -ge 16 ] || die "that's only ${#token} characters, which doesn't look like a token"
+echo "Got a ${#token}-character token (starts ${token:0:4}…)."
+
+if exists "$name"; then
+  op item delete "$name" --vault "$VAULT" --archive
+  echo "archived the old $name"
+fi
+jq -n --arg t "$name" --arg v "$token" --arg n "Saved by 1pt on $(date -I)." '{
+  title: $t, category: "API_CREDENTIAL",
+  fields: [
+    {id: "credential", type: "CONCEALED", label: "credential", value: $v},
+    {id: "notesPlain", type: "STRING", purpose: "NOTES", label: "notesPlain", value: $n}
+  ]}' | op item create - --vault "$VAULT" --format json | jq -r '"saved \(.title) in \(.vault.name)"'
+unset token
+
+[ "$src" = clipboard ] && wl-copy --clear && echo "clipboard cleared"
+# Check the agents can read it, without printing it.
+if [ -r "$HOME/.config/roccobalsamo/op-token" ]; then
+  n=$(OP_SERVICE_ACCOUNT_TOKEN=$(<"$HOME/.config/roccobalsamo/op-token") op read "op://$VAULT/$name/credential" | wc -c)
+  echo "agents can read op://$VAULT/$name/credential ($n characters)"
+fi
