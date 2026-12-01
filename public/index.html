@@ -11,7 +11,11 @@
   <style>
     @font-face { font-family: "Outfit"; font-weight: 300; font-display: swap; src: url("/fonts/outfit-latin-300-normal.woff2") format("woff2"); }
     @font-face { font-family: "Outfit"; font-weight: 500; font-display: swap; src: url("/fonts/outfit-latin-500-normal.woff2") format("woff2"); }
-        :root { --bg: #f7f5f0; --fg: #1c1b19; --muted: #77736b; }
+    :root { --bg: #f7f5f0; --fg: #1c1b19; --muted: #77736b; }
+    :root { color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #1c1b19; --fg: #f2efe8; --muted: #9a958c; }
+    }
     html, body { height: 100%; margin: 0; }
     body { display: flex; align-items: center; justify-content: center; padding: 1.5rem; box-sizing: border-box;
            font-family: "Outfit", system-ui, sans-serif; font-weight: 300; color: var(--fg); background: var(--bg); }
