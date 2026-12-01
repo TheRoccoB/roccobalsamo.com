@@ -4,14 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rocco Balsamo</title>
+  <meta name="description" content="Rocco Balsamo builds software.">
   <style>
     html, body { height: 100%; margin: 0; }
     body { display: flex; align-items: center; justify-content: center;
-           font-family: system-ui, sans-serif; }
-    h1 { font-weight: 500; }
+           font-family: system-ui, sans-serif; color: #111; background: #fff; }
+    main { text-align: center; }
+    h1 { font-weight: 600; margin: 0 0 .25rem; }
+    p { margin: 0 0 2.5rem; color: #555; }
+    ul { list-style: none; padding: 0; margin: 0; line-height: 2; }
+    a, button { color: #111; font: inherit; }
+    button { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+    .muted { color: #555; }
   </style>
 </head>
 <body>
-  <h1>Rocco Balsamo</h1>
+  <main>
+    <h1>Rocco Balsamo</h1>
+    <p>I build software.</p>
+    <ul>
+      <li><a href="https://www.linkedin.com/in/rocco-balsamo/">LinkedIn</a></li>
+      <li><a href="https://github.com/theroccob">GitHub</a></li>
+      <li><a href="/resume">Resume</a> <span class="muted">(<a href="/Rocco%20Balsamo%20Resume.pdf">PDF</a>)</span></li>
+      <li><a href="https://simmer.io">simmer.io</a></li>
+      <li id="contact"><button type="button" data-e="bW9jLmxpYW1nQGJvY2Nvcg==">Contact</button></li>
+    </ul>
+  </main>
+  <script>
+    // Light obfuscation: the address is stored reversed and base64-encoded,
+    // and only assembled when someone clicks Contact.
+    document.querySelector('#contact button').addEventListener('click', (e) => {
+      const addr = atob(e.currentTarget.dataset.e).split('').reverse().join('');
+      const a = document.createElement('a');
+      a.href = 'mailto:' + addr;
+      a.textContent = addr;
+      e.currentTarget.replaceWith(a);
+    });
+  </script>
 </body>
 </html>
