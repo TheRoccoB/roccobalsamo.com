@@ -171,11 +171,14 @@ a {
 
 @media screen {
   html { background: #f4f4f4; }
-  body { max-width: 7in; margin: 2rem auto; padding: 0.5in 0.75in; background: #fff;
-         box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  body { max-width: 7in; margin: 2rem auto; padding: 0.6in 0.8in; background: #fff;
+         box-shadow: 0 1px 4px rgba(0,0,0,.15); zoom: 1.35; }
+}
+@media screen and (max-width: 1100px) {
+  body { zoom: 1.15; }
 }
 @media screen and (max-width: 8.5in) {
-  body { margin: 0; padding: 1.25rem; box-shadow: none; }
+  body { margin: 0; padding: 1.25rem; box-shadow: none; zoom: 1; }
 }
 </style>
 </head>
